@@ -1,0 +1,44 @@
+# Az ipari telepito szkript tesztelese ket platformon: x86_64 es ARM64 Ubuntu.
+# FIGYELEM: ez NEM Raspberry Pi hardver, csak ARM64 (aarch64) teszt-kornyezet.
+name: ipari-telepito-teszt
+on: workflow_dispatch          # kezzel indithato: Actions ful -> Run workflow
+
+jobs:
+  teszt:
+    strategy:
+      fail-fast: false
+      matrix:
+        gep: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.gep }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Platform
+        run: |
+          uname -m
+          dpkg --print-architecture
+          cat /etc/os-release | head -3
+
+      - name: Elokeszites - az eloretelepitett MySQL eltavolitasa (a MariaDB-vel utkozne)
+        run: sudo apt-get purge -y 'mysql-*' || true
+
+      - name: Telepites (1. futas)
+        run: |
+          chmod +x ipari_telepito.sh
+          sudo ./ipari_telepito.sh --nincs-hang
+
+      - name: Naplo
+        if: always()
+        run: sudo cat /var/log/ipari_telepites.log
+
+      - name: Reszletes naplo (utolso 30 sor)
+        if: always()
+        run: sudo tail -n 30 /var/log/ipari_telepites_reszletes.log
+
+      - name: Tuzfal allapota
+        if: always()
+        run: sudo ufw status verbose
+
+      - name: Telepites (2. futas, idempotencia)
+        if: always()
+        run: sudo ./ipari_telepito.sh --nincs-hang --szimulacio-pi
